@@ -1,0 +1,25 @@
+# 開発用オーバーライド
+# 使い方: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      - FETCH_INTERVAL=5m
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=http://localhost:8080
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8080
+
+  ollama:
+    environment:
+      - OLLAMA_NUM_PARALLEL=1
