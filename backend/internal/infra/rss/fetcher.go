@@ -88,7 +88,7 @@ func (f *Fetcher) fetchSource(ctx context.Context, source FeedSource) ([]domain.
 		return nil, fmt.Errorf("RSS解析エラー (%s): %w", source.Name, err)
 	}
 
-	maxItems := 10
+	maxItems := 5
 	if len(feed.Items) < maxItems {
 		maxItems = len(feed.Items)
 	}

@@ -3,34 +3,37 @@
 import { useState, useEffect } from 'react';
 
 export default function Clock() {
-    const [time, setTime] = useState(new Date());
+    const [time, setTime] = useState('');
+    const [date, setDate] = useState('');
 
     useEffect(() => {
-        const timer = setInterval(() => setTime(new Date()), 1000);
-        return () => clearInterval(timer);
+        const update = () => {
+            const now = new Date();
+            setTime(
+                now.toLocaleTimeString('ja-JP', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                })
+            );
+            setDate(
+                now.toLocaleDateString('ja-JP', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    weekday: 'short',
+                })
+            );
+        };
+
+        update();
+        const interval = setInterval(update, 1000);
+        return () => clearInterval(interval);
     }, []);
-
-    const formatTime = (date: Date) => {
-        return date.toLocaleTimeString('ja-JP', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-        });
-    };
-
-    const formatDate = (date: Date) => {
-        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1;
-        const day = date.getDate();
-        const weekday = weekdays[date.getDay()];
-        return `${year}年${month}月${day}日 ${weekday}曜日`;
-    };
 
     return (
         <div className="clock-container">
-            <div className="clock-time">{formatTime(time)}</div>
-            <div className="clock-date">{formatDate(time)}</div>
+            <span className="clock-time">{time}</span>
+            <span className="clock-date">{date}</span>
         </div>
     );
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/newsagent/signage-backend/internal/infra/cache"
 	"github.com/newsagent/signage-backend/internal/infra/llm"
 	"github.com/newsagent/signage-backend/internal/infra/rss"
+	"github.com/newsagent/signage-backend/internal/infra/scraper"
 	"github.com/newsagent/signage-backend/internal/scheduler"
 	"github.com/newsagent/signage-backend/internal/usecase"
 )
@@ -41,9 +42,10 @@ func main() {
 
 	rssFetcher := rss.NewFetcher(nil, 15*time.Second)
 	ollamaClient := llm.NewOllamaClient(ollamaURL, ollamaModel)
+	webScraper := scraper.NewScraper()
 
 	// ユースケースの初期化
-	fetchNewsUC := usecase.NewFetchNewsUseCase(rssFetcher, ollamaClient, articleCache)
+	fetchNewsUC := usecase.NewFetchNewsUseCase(rssFetcher, webScraper, ollamaClient, articleCache)
 
 	// スケジューラの初期化
 	sched := scheduler.NewScheduler(fetchNewsUC, fetchInterval)

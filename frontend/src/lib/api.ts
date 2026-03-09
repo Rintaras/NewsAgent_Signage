@@ -4,6 +4,10 @@ export interface Article {
   id: string;
   title: string;
   summary: string;
+  summary_intro: string;
+  summary_body: string;
+  summary_turn: string;
+  summary_conclusion: string;
   url: string;
   source: string;
   category: string;

@@ -8,25 +8,28 @@ import (
 	"github.com/newsagent/signage-backend/internal/infra/cache"
 	"github.com/newsagent/signage-backend/internal/infra/llm"
 	"github.com/newsagent/signage-backend/internal/infra/rss"
+	"github.com/newsagent/signage-backend/internal/infra/scraper"
 )
 
-// FetchNewsUseCase はニュース取得→要約→キャッシュのユースケース
+// FetchNewsUseCase はニュース取得→スクレイピング→要約→キャッシュのユースケース
 type FetchNewsUseCase struct {
 	fetcher    *rss.Fetcher
+	scraper    *scraper.Scraper
 	summarizer llm.Summarizer
 	cache      *cache.ArticleCache
 }
 
 // NewFetchNewsUseCase は新しいFetchNewsUseCaseを生成
-func NewFetchNewsUseCase(fetcher *rss.Fetcher, summarizer llm.Summarizer, cache *cache.ArticleCache) *FetchNewsUseCase {
+func NewFetchNewsUseCase(fetcher *rss.Fetcher, scraper *scraper.Scraper, summarizer llm.Summarizer, cache *cache.ArticleCache) *FetchNewsUseCase {
 	return &FetchNewsUseCase{
 		fetcher:    fetcher,
+		scraper:    scraper,
 		summarizer: summarizer,
 		cache:      cache,
 	}
 }
 
-// Execute はニュース取得→要約→キャッシュの一連の処理を実行
+// Execute はニュース取得→スクレイピング→構造化要約→キャッシュの一連の処理を実行
 func (uc *FetchNewsUseCase) Execute(ctx context.Context) error {
 	log.Println("[UseCase] ニュース取得を開始...")
 
@@ -42,19 +45,41 @@ func (uc *FetchNewsUseCase) Execute(ctx context.Context) error {
 		return nil
 	}
 
-	// 2. 各記事をLLMで要約（直列実行 - RPiリソース制約のため）
+	// 2. 各記事をスクレイピング→構造化要約（直列実行 - RPiリソース制約のため）
 	summarized := make([]domain.Article, 0, len(articles))
 	for i, article := range articles {
-		log.Printf("[UseCase] 要約中 (%d/%d): %s", i+1, len(articles), article.Title)
+		log.Printf("[UseCase] 処理中 (%d/%d): %s", i+1, len(articles), article.Title)
 
-		summary, err := uc.summarizer.Summarize(ctx, article.Title, article.Summary)
+		// 2a. 記事本文をスクレイピング
+		content, err := uc.scraper.FetchContent(ctx, article.URL)
 		if err != nil {
-			log.Printf("[UseCase] 要約失敗 (スキップ): %s - %v", article.Title, err)
-			// 要約失敗時はタイトルをそのまま使用
-			article.Summary = article.Title
-		} else {
-			article.Summary = summary
+			log.Printf("[UseCase] スクレイピング失敗 (RSS要約を使用): %s - %v", article.Title, err)
+			content = article.Summary // RSSの要約をフォールバック
 		}
+		article.FullContent = content
+
+		// 2b. 構造化要約（起承転結）を生成
+		structured, err := uc.summarizer.SummarizeStructured(ctx, article.Title, content)
+		if err != nil {
+			log.Printf("[UseCase] 構造化要約失敗: %s - %v", article.Title, err)
+			// フォールバック: 短い要約を試行
+			shortSummary, err2 := uc.summarizer.Summarize(ctx, article.Title, content)
+			if err2 != nil {
+				article.Summary = article.Title
+				article.SummaryIntro = article.Title
+			} else {
+				article.Summary = shortSummary
+				article.SummaryIntro = shortSummary
+			}
+		} else {
+			article.SummaryIntro = structured.Intro
+			article.SummaryBody = structured.Body
+			article.SummaryTurn = structured.Turn
+			article.SummaryConclusion = structured.Conclusion
+			// 短い要約もIntroから生成
+			article.Summary = structured.Intro
+		}
+
 		summarized = append(summarized, article)
 	}
 
