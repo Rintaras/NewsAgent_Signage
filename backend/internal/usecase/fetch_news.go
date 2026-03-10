@@ -45,6 +45,12 @@ func (uc *FetchNewsUseCase) Execute(ctx context.Context) error {
 		return nil
 	}
 
+	// テストのため、処理を最大2件に制限（完了までの待ち時間を短縮）
+	if len(articles) > 2 {
+		articles = articles[:2]
+		log.Printf("[UseCase] 処理対象を2件に制限します")
+	}
+
 	// 2. 各記事をスクレイピング→構造化要約（直列実行 - RPiリソース制約のため）
 	summarized := make([]domain.Article, 0, len(articles))
 	for i, article := range articles {

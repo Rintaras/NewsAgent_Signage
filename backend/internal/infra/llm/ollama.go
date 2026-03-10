@@ -113,47 +113,31 @@ func (c *OllamaClient) SummarizeStructured(ctx context.Context, title, content s
 
 	sections := []sectionDef{
 		{
-			instruction: "この記事の背景やテーマを2〜3文で簡潔に説明してください。",
+			instruction: "あなたはITニュースキャスターです。この記事が何について書かれたものか、最初の「つかみ」となる概要のみを2文で話してください。",
 			field:       &summary.Intro,
 		},
 		{
-			instruction: "この記事の主な技術的ポイントや具体的な内容を2〜3文で説明してください。",
+			instruction: "あなたはITニュースキャスターです。この記事の具体的な「技術の仕組み」や「本題の詳細解説」のみを2文で話してください。※挨拶や概要は絶対に書かないでください。",
 			field:       &summary.Body,
 		},
 		{
-			instruction: "この記事で指摘されている課題、注意点、または意外な点を2〜3文で説明してください。",
+			instruction: "あなたはITニュースキャスターです。この記事から読み取れる「課題」「問題点」「苦労した点」「意外な事実」のいずれかに絞って、2文で解説してください。※概要は絶対に書かないでください。",
 			field:       &summary.Turn,
 		},
 		{
-			instruction: "この記事のまとめや今後の展望を2〜3文で説明してください。",
+			instruction: "あなたはITニュースキャスターです。この記事の「まとめ」や「今後の展望」のみを2文で語って、ニュースを締めくくってください。",
 			field:       &summary.Conclusion,
 		},
 	}
 
-	var history string
 	for _, sec := range sections {
-		var prompt string
-		if history == "" {
-			prompt = fmt.Errorf(`以下のIT記事について、%s
-箇条書きは使わず自然な文章で、日本語で80文字程度で書いてください。余計な前置きは不要です。
+		prompt := fmt.Sprintf(`%s
+箇条書きは使わず自然な文章で、日本語で出力してください。余計な前置きや「〜について説明します」などの言葉は不要です。
 
 記事タイトル: %s
 記事内容: %s
 
-回答:`, sec.instruction, title, content).Error()
-		} else {
-			prompt = fmt.Errorf(`以下のIT記事について、%s
-箇条書きは使わず自然な文章で、日本語で80文字程度で書いてください。余計な前置きは不要です。
-【重要】以下の内容はすでに説明済みです。これらと内容が重複しないように、新しい情報や続きの視点のみを書いてください。
---- すでに説明済みの内容 ---
-%s
------------------------------
-
-記事タイトル: %s
-記事内容: %s
-
-回答:`, sec.instruction, history, title, content).Error()
-		}
+回答:`, sec.instruction, title, content)
 
 		result, err := c.generate(ctx, prompt, 150)
 		if err != nil {
@@ -165,9 +149,6 @@ func (c *OllamaClient) SummarizeStructured(ctx context.Context, title, content s
 		// 余計な前置きの除去
 		result = cleanSummaryText(result)
 		*sec.field = result
-
-		// 履歴に追加
-		history += fmt.Sprintf("- %s\n", result)
 	}
 
 	// summaryフィールドにはintroを設定
